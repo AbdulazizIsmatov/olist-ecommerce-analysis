@@ -150,7 +150,7 @@ You do not need to do this to see the results: the screenshots above and the [PD
    psql -d olist_analysis -f sql/02_load_data.sql
    psql -d olist_analysis -f sql/04_business_questions.sql
    ```
-3. Download `E-commerce business performance analysis.pbix` from the repo's **Releases** page and open it in Power BI Desktop (Windows). To refresh, point the PostgreSQL source at your server (`localhost` / `olist_analysis`).
+3. Download `Olist.business.performance.analysis.pbix` from the repo's **Releases** page and open it in Power BI Desktop (Windows). To refresh, point the PostgreSQL source at your server (`localhost` / `olist_analysis`).
 
 ## Repository structure
 
@@ -162,7 +162,7 @@ You do not need to do this to see the results: the screenshots above and the [PD
 └── README.md
 ```
 
-The Power BI file (`.pbix`, ~52 MB) is attached under **Releases** because of its size.
+The Power BI file (`.pbix`, ~54 MB) is attached under **Releases** because of its size.
 
 ## Tools
 
