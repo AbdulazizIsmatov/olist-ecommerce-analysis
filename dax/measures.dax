@@ -1,0 +1,872 @@
+// All DAX measures in the report (table: _Measures), grouped by display folder.
+// Amounts are in Brazilian Real (R$).
+
+
+// ====================================================================
+// Executive Summary\Change
+// ====================================================================
+[: MoM Revenue Growth %] =
+    VAR CurrentRevenue = [Total Revenue] VAR PreviousRevenue = CALCULATE([Total Revenue], DATEADD(DateTable[Date], -1, MONTH)) RETURN DIVIDE(CurrentRevenue - PreviousRevenue, PreviousRevenue)
+
+[Revenue Growth %] =
+    VAR LastDay = MAX ( DateTable[Date] )
+    VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+    VAR CurrentValue =
+        CALCULATE ( [Total Revenue], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+    VAR PreviousValue =
+        CALCULATE ( [Total Revenue], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+    RETURN
+        DIVIDE ( CurrentValue - PreviousValue, PreviousValue )
+
+[Orders Growth %] =
+    VAR LastDay = MAX ( DateTable[Date] )
+    VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+    VAR CurrentValue =
+        CALCULATE ( [Total Orders], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+    VAR PreviousValue =
+        CALCULATE ( [Total Orders], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+    RETURN
+        DIVIDE ( CurrentValue - PreviousValue, PreviousValue )
+
+[AOV Growth %] =
+    VAR LastDay = MAX ( DateTable[Date] )
+    VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+    VAR CurrentValue =
+        CALCULATE ( [AOV], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+    VAR PreviousValue =
+        CALCULATE ( [AOV], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+    RETURN
+        DIVIDE ( CurrentValue - PreviousValue, PreviousValue )
+
+[On-Time Change pp] =
+    VAR LastDay = MAX ( DateTable[Date] )
+    VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+    VAR CurrentValue =
+        CALCULATE ( [On-Time Delivery %], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+    VAR PreviousValue =
+        CALCULATE ( [On-Time Delivery %], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+    RETURN
+        IF ( NOT ISBLANK ( PreviousValue ), CurrentValue - PreviousValue )
+
+[Repeat Rate Change pp] =
+    VAR FirstDay = MIN ( DateTable[Date] )
+    VAR LastDay = MAX ( DateTable[Date] )
+    VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+    VAR CurrentValue =
+        CALCULATE ( [Repeat Customer Rate], DATESBETWEEN ( DateTable[Date], FirstDay, LastDay ) )
+    VAR PreviousValue =
+        CALCULATE ( [Repeat Customer Rate], DATESBETWEEN ( DateTable[Date], FirstDay, MonthStart - 1 ) )
+    RETURN
+        IF ( NOT ISBLANK ( PreviousValue ), CurrentValue - PreviousValue )
+
+
+// ====================================================================
+// Executive Summary\Colors & Labels
+// ====================================================================
+[Total Revenue Label] =
+    VAR Growth = [Revenue Growth %]
+    RETURN
+    IF(
+        ISBLANK(Growth),
+        BLANK(),
+        IF(
+            Growth >= 0,
+            "▲ " & FORMAT(Growth, "0.0%"),
+            "▼ " & FORMAT(ABS(Growth), "0.0%")
+        )
+    )
+
+[Revenue Growth Color] =
+    VAR Growth = [Revenue Growth %]
+    RETURN
+    SWITCH(
+        TRUE(),
+        ISBLANK(Growth), "#808080",
+        Growth > 0, "#009688",
+        Growth < 0, "#E53935",
+        "#808080"
+    )
+
+[Orders Growth Label] =
+    VAR Growth = [Orders Growth %]
+    RETURN
+    IF(
+        ISBLANK(Growth),
+        BLANK(),
+        IF(
+            Growth >= 0,
+            "▲ " & FORMAT(Growth, "0.0%"),
+            "▼ " & FORMAT(ABS(Growth), "0.0%")
+        )
+    )
+
+[Orders Growth Color] =
+    VAR Growth = [Orders Growth %]
+    RETURN
+    SWITCH(
+        TRUE(),
+        ISBLANK(Growth), "#808080",
+        Growth > 0, "#009688",
+        Growth < 0, "#E53935",
+        "#808080"
+    )
+
+[AOV Growth Label] =
+    VAR Growth = [AOV Growth %]
+    RETURN
+    IF(
+        ISBLANK(Growth),
+        BLANK(),
+        IF(
+            Growth >= 0,
+            "▲ " & FORMAT(Growth, "0.0%"),
+            "▼ " & FORMAT(ABS(Growth), "0.0%")
+        )
+    )
+
+[AOV Growth Color] =
+    VAR Growth = [AOV Growth %]
+    RETURN
+    SWITCH(
+        TRUE(),
+        ISBLANK(Growth), "#808080",
+        Growth > 0, "#009688",
+        Growth < 0, "#E53935",
+        "#808080"
+    )
+
+[Repeat Rate Change Label] =
+    VAR Change = [Repeat Rate Change pp]
+    RETURN
+    IF(
+        ISBLANK(Change),
+        BLANK(),
+        IF(
+            Change >= 0,
+            "▲ " & FORMAT(Change * 100, "0.0") & " pp",
+            "▼ " & FORMAT(ABS(Change) * 100, "0.0") & " pp"
+        )
+    )
+
+[Repeat Rate Change Color] =
+    VAR Change = [Repeat Rate Change pp]
+    RETURN
+    SWITCH(
+        TRUE(),
+        ISBLANK(Change), "#808080",
+        Change > 0, "#009688",
+        Change < 0, "#E53935",
+        "#808080"
+    )
+
+[On-Time Change Label] =
+    VAR Change = [On-Time Change pp]
+    RETURN
+    IF(
+        ISBLANK(Change),
+        BLANK(),
+        IF(
+            Change >= 0,
+            "▲ " & FORMAT(Change * 100, "0.0") & " pp",
+            "▼ " & FORMAT(ABS(Change) * 100, "0.0") & " pp"
+        )
+    )
+
+[On-Time Change Color] =
+    VAR Change = [On-Time Change pp]
+    RETURN
+    SWITCH(
+        TRUE(),
+        ISBLANK(Change), "#808080",
+        Change > 0, "#009688",
+        Change < 0, "#E53935",
+        "#808080"
+    )
+
+
+// ====================================================================
+// Executive Summary\KPIs
+// ====================================================================
+[Repeat Customer Rate] =
+    VAR CustomersWithOrders = 
+        CALCULATETABLE(
+            SUMMARIZE(
+                orders,
+                customers[customer_unique_id],
+                "OrderCount", DISTINCTCOUNT(orders[order_id])
+            ),
+            orders[order_status] = "delivered"
+        )
+    VAR RepeatCustomers = COUNTROWS(FILTER(CustomersWithOrders, [OrderCount] > 1))
+    VAR TotalCustomers = COUNTROWS(CustomersWithOrders)
+    RETURN DIVIDE(RepeatCustomers, TotalCustomers)
+
+[On-Time Delivery %] =
+    VAR DeliveredOrders = 
+        CALCULATE(
+            DISTINCTCOUNT(orders[order_id]),
+            orders[order_status] = "delivered",
+            NOT ISBLANK(orders[order_delivered_customer_date])
+        )
+    VAR OnTimeOrders = 
+        CALCULATE(
+            DISTINCTCOUNT(orders[order_id]),
+            orders[order_status] = "delivered",
+            orders[order_delivered_customer_date] <= orders[order_estimated_delivery_date]
+        )
+    RETURN DIVIDE(OnTimeOrders, DeliveredOrders)
+
+[Total Orders] =
+    CALCULATE(
+        DISTINCTCOUNT(orders[order_id]),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Total Revenue] =
+    CALCULATE (
+        SUM ( order_items[price] ),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[AOV] =
+    DIVIDE ( [Total Revenue], [Total Orders] )
+
+
+// ====================================================================
+// Executive Summary\Previous Period
+// ====================================================================
+[Previous Period Revenue] =
+    CALCULATE(
+        [Total Revenue],
+        DATEADD(
+            'DateTable'[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[Previous Period Orders] =
+    CALCULATE(
+        [Total Orders],
+        DATEADD(
+            'DateTable'[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[Previous Period AOV] =
+    CALCULATE(
+        [AOV],
+        DATEADD(
+            'DateTable'[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[Previous Period Repeat Rate] =
+    CALCULATE(
+        [Repeat Customer Rate],
+        DATEADD(
+            'DateTable'[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[Previous Period On-Time] =
+    CALCULATE(
+        [On-Time Delivery %],
+        DATEADD(
+            'DateTable'[Date],
+            -1,
+            MONTH
+        )
+    )
+
+
+// ====================================================================
+// Customers & Retention
+// ====================================================================
+[Delivered Customers] =
+    COUNTROWS(
+        CALCULATETABLE(
+            SUMMARIZE(orders, customers[customer_unique_id]),
+            orders[order_status] = "delivered"
+        )
+    )
+
+[Returned Customers] =
+    VAR CustomerDays =
+        CALCULATETABLE(
+            SUMMARIZE(
+                orders,
+                customers[customer_unique_id],
+                "FirstDay", INT(MIN(orders[order_purchase_timestamp])),
+                "LastDay",  INT(MAX(orders[order_purchase_timestamp]))
+            ),
+            orders[order_status] = "delivered"
+        )
+    RETURN
+        COUNTROWS(FILTER(CustomerDays, [LastDay] > [FirstDay]))
+
+[Returning Customer Rate] =
+    DIVIDE([Returned Customers], [Delivered Customers])
+
+[Customers With 2+ Orders] =
+    VAR CustomerOrders =
+        CALCULATETABLE(
+            SUMMARIZE(
+                orders,
+                customers[customer_unique_id],
+                "OrderCount", DISTINCTCOUNT(orders[order_id])
+            ),
+            orders[order_status] = "delivered"
+        )
+    RETURN
+        COUNTROWS(FILTER(CustomerOrders, [OrderCount] >= 2))
+
+[Delivered Item Revenue] =
+    CALCULATE(
+        SUM(order_items[price]),
+        orders[order_status] = "delivered"
+    )
+
+[Returner Revenue] =
+    VAR CustomerDays =
+        CALCULATETABLE(
+            SUMMARIZE(
+                orders,
+                customers[customer_unique_id],
+                "FirstDay", INT(MIN(orders[order_purchase_timestamp])),
+                "LastDay",  INT(MAX(orders[order_purchase_timestamp]))
+            ),
+            orders[order_status] = "delivered"
+        )
+    VAR Returners =
+        SELECTCOLUMNS(
+            FILTER(CustomerDays, [LastDay] > [FirstDay]),
+            "id", customers[customer_unique_id]
+        )
+    RETURN
+        CALCULATE(
+            SUM(order_items[price]),
+            orders[order_status] = "delivered",
+            TREATAS(Returners, customers[customer_unique_id])
+        )
+
+[Returner Revenue Share] =
+    DIVIDE([Returner Revenue], [Delivered Item Revenue])
+
+[Revenue per Returner] =
+    DIVIDE([Returner Revenue], [Returned Customers])
+
+[Revenue per One-Time Customer] =
+    DIVIDE(
+        [Delivered Item Revenue] - [Returner Revenue],
+        [Delivered Customers] - [Returned Customers]
+    )
+
+[Returning Customers Subtitle] =
+    FORMAT([Returned Customers], "#,0")
+        & " of "
+        & FORMAT([Delivered Customers], "#,0")
+        & " ordered again on a later day"
+
+[New Customers] =
+    VAR PeriodStart = MIN ( DateTable[Date] )
+    VAR PeriodEnd = MAX ( DateTable[Date] )
+    VAR CustomerFirstOrder =
+        CALCULATETABLE (
+            ADDCOLUMNS (
+                VALUES ( customers[customer_unique_id] ),
+                "@FirstOrder", CALCULATE ( MIN ( orders[Order Date] ), REMOVEFILTERS ( DateTable ) )
+            ),
+            orders[order_status] = "delivered"
+        )
+    RETURN
+        COUNTROWS (
+            FILTER (
+                CustomerFirstOrder,
+                [@FirstOrder] >= PeriodStart
+                    && [@FirstOrder] <= PeriodEnd
+            )
+        )
+
+[Returning Buyers] =
+    [Delivered Customers] - [New Customers]
+
+[Returning Buyer Share] =
+    DIVIDE ( [Returning Buyers], [Delivered Customers] )
+
+[Customers by Order Count] =
+    VAR SelectedBucket = SELECTEDVALUE ( 'Order Buckets'[Sort] )
+    VAR CustomerOrders =
+        CALCULATETABLE (
+            ADDCOLUMNS (
+                VALUES ( customers[customer_unique_id] ),
+                "@Orders", CALCULATE ( DISTINCTCOUNT ( orders[order_id] ) )
+            ),
+            orders[order_status] = "delivered"
+        )
+    RETURN
+        SWITCH (
+            SelectedBucket,
+            1, COUNTROWS ( FILTER ( CustomerOrders, [@Orders] = 1 ) ),
+            2, COUNTROWS ( FILTER ( CustomerOrders, [@Orders] = 2 ) ),
+            3, COUNTROWS ( FILTER ( CustomerOrders, [@Orders] >= 3 ) ),
+            COUNTROWS ( CustomerOrders )
+        )
+
+[Customer Share by Order Count] =
+    DIVIDE ( [Customers by Order Count], [Delivered Customers] )
+
+[Avg Days to Second Order] =
+    VAR CustomerFirstOrder =
+        CALCULATETABLE (
+            ADDCOLUMNS (
+                VALUES ( customers[customer_unique_id] ),
+                "@FirstOrder", CALCULATE ( MIN ( orders[Order Date] ) )
+            ),
+            orders[order_status] = "delivered"
+        )
+    VAR WithSecondOrder =
+        ADDCOLUMNS (
+            CustomerFirstOrder,
+            "@SecondOrder",
+                VAR FirstOrder = [@FirstOrder]
+                RETURN
+                    CALCULATE (
+                        MIN ( orders[Order Date] ),
+                        orders[order_status] = "delivered",
+                        orders[Order Date] > FirstOrder
+                    )
+        )
+    RETURN
+        AVERAGEX (
+            FILTER ( WithSecondOrder, NOT ISBLANK ( [@SecondOrder] ) ),
+            DATEDIFF ( [@FirstOrder], [@SecondOrder], DAY )
+        )
+
+[Revenue per Customer] =
+    DIVIDE ( [Delivered Item Revenue], [Delivered Customers] )
+
+
+// ====================================================================
+// Customers & Retention\Labels
+// ====================================================================
+[Delivered Customers Label] =
+    "R$ " & FORMAT ( [Revenue per Customer], "#,0" ) & " revenue per customer"
+
+[Returner Revenue Label] =
+    "R$ " & FORMAT ( [Revenue per Returner], "#,0" ) & " per returner vs R$ "
+        & FORMAT ( [Revenue per One-Time Customer], "#,0" ) & " one-time"
+
+[Days to Second Order Label] =
+    FORMAT ( [Returned Customers], "#,0" ) & " customers made a 2nd purchase"
+
+
+// ====================================================================
+// Delivery & Logistics
+// ====================================================================
+[Delivered Orders (Dated)] =
+    CALCULATE (
+        DISTINCTCOUNT ( orders[order_id] ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Late Orders] =
+    CALCULATE (
+        DISTINCTCOUNT ( orders[order_id] ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        orders[order_delivered_customer_date] > orders[order_estimated_delivery_date],
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Late Delivery %] =
+    DIVIDE ( [Late Orders], [Delivered Orders (Dated)] )
+
+[Avg Delivery Days] =
+    CALCULATE (
+        AVERAGEX (
+            orders,
+            CONVERT ( orders[order_delivered_customer_date], DOUBLE )
+                - CONVERT ( orders[order_purchase_timestamp], DOUBLE )
+        ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Avg Promised Days] =
+    CALCULATE (
+        AVERAGEX (
+            orders,
+            CONVERT ( orders[order_estimated_delivery_date], DOUBLE )
+                - CONVERT ( orders[order_purchase_timestamp], DOUBLE )
+        ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Avg Days Ahead of Promise] =
+    [Avg Promised Days] - [Avg Delivery Days]
+
+[Avg Days Late (Late Orders)] =
+    CALCULATE (
+        AVERAGEX (
+            orders,
+            CONVERT ( orders[order_delivered_customer_date], DOUBLE )
+                - CONVERT ( orders[order_estimated_delivery_date], DOUBLE )
+        ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        orders[order_delivered_customer_date] > orders[order_estimated_delivery_date],
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Avg Approval Days] =
+    CALCULATE (
+        AVERAGEX (
+            orders,
+            CONVERT ( orders[order_approved_at], DOUBLE )
+                - CONVERT ( orders[order_purchase_timestamp], DOUBLE )
+        ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        NOT ISBLANK ( orders[order_approved_at] ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Avg Seller Handling Days] =
+    CALCULATE (
+        AVERAGEX (
+            orders,
+            CONVERT ( orders[order_delivered_carrier_date], DOUBLE )
+                - CONVERT ( orders[order_approved_at], DOUBLE )
+        ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        NOT ISBLANK ( orders[order_approved_at] ),
+        NOT ISBLANK ( orders[order_delivered_carrier_date] ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Avg Carrier Transit Days] =
+    CALCULATE (
+        AVERAGEX (
+            orders,
+            CONVERT ( orders[order_delivered_customer_date], DOUBLE )
+                - CONVERT ( orders[order_delivered_carrier_date], DOUBLE )
+        ),
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        NOT ISBLANK ( orders[order_delivered_carrier_date] ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+        CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+    )
+
+[Carrier Share of Lead Time] =
+    DIVIDE ( [Avg Carrier Transit Days], [Avg Delivery Days] )
+
+[Total Freight] =
+    CALCULATE (
+        SUM ( order_items[freight_value] ),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Freight % of Revenue] =
+    DIVIDE ( [Total Freight], [Total Revenue] )
+
+[Avg Freight per Order] =
+    DIVIDE ( [Total Freight], [Total Orders] )
+
+
+// ====================================================================
+// Delivery & Logistics\Labels
+// ====================================================================
+[Delivery Days Label] =
+    "vs " & FORMAT ( [Avg Promised Days], "0.0" ) & " days promised"
+
+[Late Orders Label] =
+    FORMAT ( [Late Orders], "#,0" ) & " orders arrived late"
+
+[Days Ahead Label] =
+    "late ones miss by " & FORMAT ( [Avg Days Late (Late Orders)], "0.0" ) & " days"
+
+[Carrier Share Label] =
+    FORMAT ( [Avg Carrier Transit Days], "0.0" ) & " of " & FORMAT ( [Avg Delivery Days], "0.0" ) & " days in transit"
+
+[Freight Label] =
+    "R$ " & FORMAT ( [Avg Freight per Order], "0.00" ) & " per order"
+
+[Late Label Color] =
+    IF ( [Late Delivery %] > 0.08, "#E53935", "#009688" )
+
+
+// ====================================================================
+// Products & Sellers
+// ====================================================================
+[Active Sellers] =
+    CALCULATE (
+        DISTINCTCOUNT ( order_items[seller_id] ),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Revenue per Seller] =
+    DIVIDE ( [Total Revenue], [Active Sellers] )
+
+[Median Seller Revenue] =
+    MEDIANX (
+        FILTER (
+            ADDCOLUMNS ( VALUES ( order_items[seller_id] ), "@Revenue", [Total Revenue] ),
+            [@Revenue] > 0
+        ),
+        [@Revenue]
+    )
+
+[Top 10% Seller Revenue Share] =
+    VAR SellerRevenue =
+        FILTER (
+            ADDCOLUMNS ( VALUES ( order_items[seller_id] ), "@Revenue", [Total Revenue] ),
+            [@Revenue] > 0
+        )
+    VAR Threshold = PERCENTILEX.INC ( SellerRevenue, [@Revenue], 0.9 )
+    VAR TopRevenue = SUMX ( FILTER ( SellerRevenue, [@Revenue] >= Threshold ), [@Revenue] )
+    RETURN
+        DIVIDE ( TopRevenue, SUMX ( SellerRevenue, [@Revenue] ) )
+
+[Items Sold] =
+    CALCULATE (
+        COUNTROWS ( order_items ),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Orders (Item Level)] =
+    CALCULATE (
+        DISTINCTCOUNT ( order_items[order_id] ),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Items per Order] =
+    DIVIDE ( [Items Sold], [Orders (Item Level)] )
+
+[Avg Item Price] =
+    CALCULATE (
+        AVERAGE ( order_items[price] ),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Seller State Revenue Share] =
+    DIVIDE ( [Total Revenue], CALCULATE ( [Total Revenue], REMOVEFILTERS ( sellers ) ) )
+
+
+// ====================================================================
+// Products & Sellers\Labels
+// ====================================================================
+[Active Sellers Label] =
+    FORMAT ( [Items Sold], "#,0" ) & " items sold"
+
+[Revenue per Seller Label] =
+    "median seller: R$ " & FORMAT ( [Median Seller Revenue], "#,0" )
+
+[Top Sellers Label] =
+    "earned by the top " & FORMAT ( ROUNDUP ( [Active Sellers] * 0.1, 0 ), "#,0" ) & " sellers"
+
+[Item Price Label] =
+    FORMAT ( [Items per Order], "0.00" ) & " items per order"
+
+
+// ====================================================================
+// Reviews & Payments
+// ====================================================================
+[Avg Review Score] =
+    CALCULATE (
+        AVERAGE ( order_reviews[review_score] ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH )
+    )
+
+[Total Reviews] =
+    CALCULATE (
+        COUNTROWS ( order_reviews ),
+        CROSSFILTER ( order_items[order_id], orders[order_id], BOTH )
+    )
+
+[5-Star Share] =
+    DIVIDE ( CALCULATE ( [Total Reviews], order_reviews[review_score] = 5 ), [Total Reviews] )
+
+[Low Score Share] =
+    DIVIDE ( CALCULATE ( [Total Reviews], order_reviews[review_score] <= 2 ), [Total Reviews] )
+
+[Review Share] =
+    DIVIDE ( [Total Reviews], CALCULATE ( [Total Reviews], REMOVEFILTERS ( order_reviews[review_score] ) ) )
+
+[Review Score - On Time] =
+    CALCULATE (
+        [Avg Review Score],
+        orders[order_status] = "delivered",
+        NOT ISBLANK ( orders[order_delivered_customer_date] ),
+        orders[order_delivered_customer_date] <= orders[order_estimated_delivery_date]
+    )
+
+[Review Score - 1-3 Days Late] =
+    CALCULATE (
+        [Avg Review Score],
+        KEEPFILTERS (
+            FILTER (
+                ALL (
+                    orders[order_status],
+                    orders[order_delivered_customer_date],
+                    orders[order_estimated_delivery_date]
+                ),
+                orders[order_status] = "delivered"
+                    && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+                    && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 0
+                    && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) <= 3
+            )
+        )
+    )
+
+[Review Score - 4-7 Days Late] =
+    CALCULATE (
+        [Avg Review Score],
+        KEEPFILTERS (
+            FILTER (
+                ALL (
+                    orders[order_status],
+                    orders[order_delivered_customer_date],
+                    orders[order_estimated_delivery_date]
+                ),
+                orders[order_status] = "delivered"
+                    && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+                    && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 3
+                    && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) <= 7
+            )
+        )
+    )
+
+[Review Score - 8-14 Days Late] =
+    CALCULATE (
+        [Avg Review Score],
+        KEEPFILTERS (
+            FILTER (
+                ALL (
+                    orders[order_status],
+                    orders[order_delivered_customer_date],
+                    orders[order_estimated_delivery_date]
+                ),
+                orders[order_status] = "delivered"
+                    && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+                    && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 7
+                    && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) <= 14
+            )
+        )
+    )
+
+[Review Score - 15+ Days Late] =
+    CALCULATE (
+        [Avg Review Score],
+        KEEPFILTERS (
+            FILTER (
+                ALL (
+                    orders[order_status],
+                    orders[order_delivered_customer_date],
+                    orders[order_estimated_delivery_date]
+                ),
+                orders[order_status] = "delivered"
+                    && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+                    && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 14
+            )
+        )
+    )
+
+[Payment Value] =
+    CALCULATE (
+        SUM ( order_payments[payment_value] ),
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Credit Card Share] =
+    DIVIDE (
+        CALCULATE ( [Payment Value], order_payments[payment_type] = "credit_card" ),
+        [Payment Value]
+    )
+
+[Avg Card Installments] =
+    CALCULATE (
+        AVERAGE ( order_payments[payment_installments] ),
+        order_payments[payment_type] = "credit_card",
+        orders[order_status] <> "unavailable",
+        orders[order_status] <> "canceled"
+    )
+
+[Card Installment Share] =
+    DIVIDE (
+        CALCULATE (
+            COUNTROWS ( order_payments ),
+            order_payments[payment_type] = "credit_card",
+            order_payments[payment_installments] > 1,
+            orders[order_status] <> "unavailable",
+            orders[order_status] <> "canceled"
+        ),
+        CALCULATE (
+            COUNTROWS ( order_payments ),
+            order_payments[payment_type] = "credit_card",
+            orders[order_status] <> "unavailable",
+            orders[order_status] <> "canceled"
+        )
+    )
+
+[Avg Payment per Order] =
+    DIVIDE (
+        [Payment Value],
+        CALCULATE (
+            DISTINCTCOUNT ( order_payments[order_id] ),
+            orders[order_status] <> "unavailable",
+            orders[order_status] <> "canceled"
+        )
+    )
+
+[Payment Share] =
+    DIVIDE ( [Payment Value], CALCULATE ( [Payment Value], REMOVEFILTERS ( order_payments[payment_type] ) ) )
+
+
+// ====================================================================
+// Reviews & Payments\Labels
+// ====================================================================
+[Review Score Label] =
+    FORMAT ( [Total Reviews], "#,0" ) & " reviews"
+
+[5-Star Label] =
+    FORMAT ( CALCULATE ( [Total Reviews], order_reviews[review_score] = 5 ), "#,0" ) & " five-star reviews"
+
+[Low Score Label] =
+    FORMAT ( CALCULATE ( [Late Delivery %], order_reviews[review_score] = 1 ), "0%" ) & " of 1-star orders were late"
+
+[Card Share Label] =
+    FORMAT ( [Card Installment Share], "0%" ) & " paid in installments"
+
+[Installments Label] =
+    "R$ " & FORMAT ( CALCULATE ( [Avg Payment per Order], order_payments[payment_installments] = 1 ), "#,0" )
+        & " at 1x vs R$ "
+        & FORMAT ( CALCULATE ( [Avg Payment per Order], order_payments[payment_installments] = 10 ), "#,0" ) & " at 10x"

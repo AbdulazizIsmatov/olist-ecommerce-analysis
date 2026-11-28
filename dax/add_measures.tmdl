@@ -1,0 +1,691 @@
+createOrReplace
+
+	ref table _Measures
+
+		/// Item revenue (price, excl. freight) of all orders that were not canceled or unavailable. Olist amounts are in Brazilian Real.
+		measure 'Total Revenue' =
+				CALCULATE (
+				    SUM ( order_items[price] ),
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: \R\$ #,0.00;-\R\$ #,0.00;\R\$ #,0.00
+			displayFolder: Executive Summary\KPIs
+
+		/// Average order value = Total Revenue / Total Orders.
+		measure 'AOV' = DIVIDE ( [Total Revenue], [Total Orders] )
+			formatString: \R\$ #,0.00;-\R\$ #,0.00;\R\$ #,0.00
+			displayFolder: Executive Summary\KPIs
+
+		/// Latest month in view vs the month before it.
+		measure 'Revenue Growth %' =
+				VAR LastDay = MAX ( DateTable[Date] )
+				VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+				VAR CurrentValue =
+				    CALCULATE ( [Total Revenue], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+				VAR PreviousValue =
+				    CALCULATE ( [Total Revenue], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+				RETURN
+				    DIVIDE ( CurrentValue - PreviousValue, PreviousValue )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Executive Summary\Change
+
+		/// Latest month in view vs the month before it.
+		measure 'Orders Growth %' =
+				VAR LastDay = MAX ( DateTable[Date] )
+				VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+				VAR CurrentValue =
+				    CALCULATE ( [Total Orders], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+				VAR PreviousValue =
+				    CALCULATE ( [Total Orders], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+				RETURN
+				    DIVIDE ( CurrentValue - PreviousValue, PreviousValue )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Executive Summary\Change
+
+		/// Latest month in view vs the month before it.
+		measure 'AOV Growth %' =
+				VAR LastDay = MAX ( DateTable[Date] )
+				VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+				VAR CurrentValue =
+				    CALCULATE ( [AOV], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+				VAR PreviousValue =
+				    CALCULATE ( [AOV], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+				RETURN
+				    DIVIDE ( CurrentValue - PreviousValue, PreviousValue )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Executive Summary\Change
+
+		/// Latest month in view vs the month before it (percentage points).
+		measure 'On-Time Change pp' =
+				VAR LastDay = MAX ( DateTable[Date] )
+				VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+				VAR CurrentValue =
+				    CALCULATE ( [On-Time Delivery %], DATESBETWEEN ( DateTable[Date], MonthStart, LastDay ) )
+				VAR PreviousValue =
+				    CALCULATE ( [On-Time Delivery %], DATESBETWEEN ( DateTable[Date], EDATE ( MonthStart, -1 ), MonthStart - 1 ) )
+				RETURN
+				    IF ( NOT ISBLANK ( PreviousValue ), CurrentValue - PreviousValue )
+			displayFolder: Executive Summary\Change
+
+		/// Repeat rate up to the end of the latest month vs up to the end of the month before (percentage points).
+		measure 'Repeat Rate Change pp' =
+				VAR FirstDay = MIN ( DateTable[Date] )
+				VAR LastDay = MAX ( DateTable[Date] )
+				VAR MonthStart = DATE ( YEAR ( LastDay ), MONTH ( LastDay ), 1 )
+				VAR CurrentValue =
+				    CALCULATE ( [Repeat Customer Rate], DATESBETWEEN ( DateTable[Date], FirstDay, LastDay ) )
+				VAR PreviousValue =
+				    CALCULATE ( [Repeat Customer Rate], DATESBETWEEN ( DateTable[Date], FirstDay, MonthStart - 1 ) )
+				RETURN
+				    IF ( NOT ISBLANK ( PreviousValue ), CurrentValue - PreviousValue )
+			displayFolder: Executive Summary\Change
+
+		/// Customers whose first-ever delivered order falls inside the selected period.
+		measure 'New Customers' =
+				VAR PeriodStart = MIN ( DateTable[Date] )
+				VAR PeriodEnd = MAX ( DateTable[Date] )
+				VAR CustomerFirstOrder =
+				    CALCULATETABLE (
+				        ADDCOLUMNS (
+				            VALUES ( customers[customer_unique_id] ),
+				            "@FirstOrder", CALCULATE ( MIN ( orders[Order Date] ), REMOVEFILTERS ( DateTable ) )
+				        ),
+				        orders[order_status] = "delivered"
+				    )
+				RETURN
+				    COUNTROWS (
+				        FILTER (
+				            CustomerFirstOrder,
+				            [@FirstOrder] >= PeriodStart
+				                && [@FirstOrder] <= PeriodEnd
+				        )
+				    )
+			formatString: #,0
+			displayFolder: Customers & Retention
+
+		/// Customers with a delivered order in the period who had already bought before the period started.
+		measure 'Returning Buyers' = [Delivered Customers] - [New Customers]
+			formatString: #,0
+			displayFolder: Customers & Retention
+
+		/// Share of the period's buyers who are returning buyers.
+		measure 'Returning Buyer Share' = DIVIDE ( [Returning Buyers], [Delivered Customers] )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Customers & Retention
+
+		/// Number of customers who placed 1, 2 or 3+ delivered orders. Use with 'Order Buckets'[Bucket] on the axis.
+		measure 'Customers by Order Count' =
+				VAR SelectedBucket = SELECTEDVALUE ( 'Order Buckets'[Sort] )
+				VAR CustomerOrders =
+				    CALCULATETABLE (
+				        ADDCOLUMNS (
+				            VALUES ( customers[customer_unique_id] ),
+				            "@Orders", CALCULATE ( DISTINCTCOUNT ( orders[order_id] ) )
+				        ),
+				        orders[order_status] = "delivered"
+				    )
+				RETURN
+				    SWITCH (
+				        SelectedBucket,
+				        1, COUNTROWS ( FILTER ( CustomerOrders, [@Orders] = 1 ) ),
+				        2, COUNTROWS ( FILTER ( CustomerOrders, [@Orders] = 2 ) ),
+				        3, COUNTROWS ( FILTER ( CustomerOrders, [@Orders] >= 3 ) ),
+				        COUNTROWS ( CustomerOrders )
+				    )
+			formatString: #,0
+			displayFolder: Customers & Retention
+
+		/// Share of customers in each order-count bucket.
+		measure 'Customer Share by Order Count' = DIVIDE ( [Customers by Order Count], [Delivered Customers] )
+			formatString: 0.00%;-0.00%;0.00%
+			displayFolder: Customers & Retention
+
+		/// For customers who ordered again on a later day: average days between their first and second delivered order.
+		measure 'Avg Days to Second Order' =
+				VAR CustomerFirstOrder =
+				    CALCULATETABLE (
+				        ADDCOLUMNS (
+				            VALUES ( customers[customer_unique_id] ),
+				            "@FirstOrder", CALCULATE ( MIN ( orders[Order Date] ) )
+				        ),
+				        orders[order_status] = "delivered"
+				    )
+				VAR WithSecondOrder =
+				    ADDCOLUMNS (
+				        CustomerFirstOrder,
+				        "@SecondOrder",
+				            VAR FirstOrder = [@FirstOrder]
+				            RETURN
+				                CALCULATE (
+				                    MIN ( orders[Order Date] ),
+				                    orders[order_status] = "delivered",
+				                    orders[Order Date] > FirstOrder
+				                )
+				    )
+				RETURN
+				    AVERAGEX (
+				        FILTER ( WithSecondOrder, NOT ISBLANK ( [@SecondOrder] ) ),
+				        DATEDIFF ( [@FirstOrder], [@SecondOrder], DAY )
+				    )
+			formatString: 0.0
+			displayFolder: Customers & Retention
+
+		/// Delivered item revenue per unique customer.
+		measure 'Revenue per Customer' = DIVIDE ( [Delivered Item Revenue], [Delivered Customers] )
+			formatString: \R\$ #,0.00;-\R\$ #,0.00;\R\$ #,0.00
+			displayFolder: Customers & Retention
+
+		/// KPI card subtitle.
+		measure 'Delivered Customers Label' = "R$ " & FORMAT ( [Revenue per Customer], "#,0" ) & " revenue per customer"
+			displayFolder: Customers & Retention\Labels
+
+		/// KPI card subtitle.
+		measure 'Returner Revenue Label' =
+				"R$ " & FORMAT ( [Revenue per Returner], "#,0" ) & " per returner vs R$ "
+				    & FORMAT ( [Revenue per One-Time Customer], "#,0" ) & " one-time"
+			displayFolder: Customers & Retention\Labels
+
+		/// KPI card subtitle.
+		measure 'Days to Second Order Label' = FORMAT ( [Returned Customers], "#,0" ) & " customers made a 2nd purchase"
+			displayFolder: Customers & Retention\Labels
+
+		/// Delivered orders that have a customer delivery date. Works with seller, product and review filters.
+		measure 'Delivered Orders (Dated)' =
+				CALCULATE (
+				    DISTINCTCOUNT ( orders[order_id] ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: #,0
+			displayFolder: Delivery & Logistics
+
+		/// Delivered orders that reached the customer after the estimated delivery date.
+		measure 'Late Orders' =
+				CALCULATE (
+				    DISTINCTCOUNT ( orders[order_id] ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    orders[order_delivered_customer_date] > orders[order_estimated_delivery_date],
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: #,0
+			displayFolder: Delivery & Logistics
+
+		/// Late Orders / Delivered Orders (Dated).
+		measure 'Late Delivery %' = DIVIDE ( [Late Orders], [Delivered Orders (Dated)] )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Delivery & Logistics
+
+		/// Average days from purchase to delivery at the customer's door.
+		measure 'Avg Delivery Days' =
+				CALCULATE (
+				    AVERAGEX (
+				        orders,
+				        CONVERT ( orders[order_delivered_customer_date], DOUBLE )
+				            - CONVERT ( orders[order_purchase_timestamp], DOUBLE )
+				    ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: 0.0
+			displayFolder: Delivery & Logistics
+
+		/// Average days from purchase to the estimated (promised) delivery date.
+		measure 'Avg Promised Days' =
+				CALCULATE (
+				    AVERAGEX (
+				        orders,
+				        CONVERT ( orders[order_estimated_delivery_date], DOUBLE )
+				            - CONVERT ( orders[order_purchase_timestamp], DOUBLE )
+				    ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: 0.0
+			displayFolder: Delivery & Logistics
+
+		/// How many days earlier than promised orders arrive on average (positive = early).
+		measure 'Avg Days Ahead of Promise' = [Avg Promised Days] - [Avg Delivery Days]
+			formatString: 0.0
+			displayFolder: Delivery & Logistics
+
+		/// For late orders only: average days past the promised date.
+		measure 'Avg Days Late (Late Orders)' =
+				CALCULATE (
+				    AVERAGEX (
+				        orders,
+				        CONVERT ( orders[order_delivered_customer_date], DOUBLE )
+				            - CONVERT ( orders[order_estimated_delivery_date], DOUBLE )
+				    ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    orders[order_delivered_customer_date] > orders[order_estimated_delivery_date],
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: 0.0
+			displayFolder: Delivery & Logistics
+
+		/// Stage 1: purchase to payment approval.
+		measure 'Avg Approval Days' =
+				CALCULATE (
+				    AVERAGEX (
+				        orders,
+				        CONVERT ( orders[order_approved_at], DOUBLE )
+				            - CONVERT ( orders[order_purchase_timestamp], DOUBLE )
+				    ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    NOT ISBLANK ( orders[order_approved_at] ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: 0.0
+			displayFolder: Delivery & Logistics
+
+		/// Stage 2: payment approval to hand-over to the carrier.
+		measure 'Avg Seller Handling Days' =
+				CALCULATE (
+				    AVERAGEX (
+				        orders,
+				        CONVERT ( orders[order_delivered_carrier_date], DOUBLE )
+				            - CONVERT ( orders[order_approved_at], DOUBLE )
+				    ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    NOT ISBLANK ( orders[order_approved_at] ),
+				    NOT ISBLANK ( orders[order_delivered_carrier_date] ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: 0.0
+			displayFolder: Delivery & Logistics
+
+		/// Stage 3: carrier pick-up to delivery at the customer.
+		measure 'Avg Carrier Transit Days' =
+				CALCULATE (
+				    AVERAGEX (
+				        orders,
+				        CONVERT ( orders[order_delivered_customer_date], DOUBLE )
+				            - CONVERT ( orders[order_delivered_carrier_date], DOUBLE )
+				    ),
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    NOT ISBLANK ( orders[order_delivered_carrier_date] ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH ),
+				    CROSSFILTER ( order_reviews[order_id], orders[order_id], BOTH )
+				)
+			formatString: 0.0
+			displayFolder: Delivery & Logistics
+
+		/// Share of the total delivery time spent with the carrier.
+		measure 'Carrier Share of Lead Time' = DIVIDE ( [Avg Carrier Transit Days], [Avg Delivery Days] )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Delivery & Logistics
+
+		/// Freight charged on items of valid (not canceled / unavailable) orders.
+		measure 'Total Freight' =
+				CALCULATE (
+				    SUM ( order_items[freight_value] ),
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: \R\$ #,0;-\R\$ #,0;\R\$ #,0
+			displayFolder: Delivery & Logistics
+
+		/// Freight as a share of item revenue.
+		measure 'Freight % of Revenue' = DIVIDE ( [Total Freight], [Total Revenue] )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Delivery & Logistics
+
+		/// Freight per valid order.
+		measure 'Avg Freight per Order' = DIVIDE ( [Total Freight], [Total Orders] )
+			formatString: \R\$ #,0.00;-\R\$ #,0.00;\R\$ #,0.00
+			displayFolder: Delivery & Logistics
+
+		/// KPI card subtitle.
+		measure 'Delivery Days Label' = "vs " & FORMAT ( [Avg Promised Days], "0.0" ) & " days promised"
+			displayFolder: Delivery & Logistics\Labels
+
+		/// KPI card subtitle.
+		measure 'Late Orders Label' = FORMAT ( [Late Orders], "#,0" ) & " orders arrived late"
+			displayFolder: Delivery & Logistics\Labels
+
+		/// KPI card subtitle.
+		measure 'Days Ahead Label' = "late ones miss by " & FORMAT ( [Avg Days Late (Late Orders)], "0.0" ) & " days"
+			displayFolder: Delivery & Logistics\Labels
+
+		/// KPI card subtitle.
+		measure 'Carrier Share Label' = FORMAT ( [Avg Carrier Transit Days], "0.0" ) & " of " & FORMAT ( [Avg Delivery Days], "0.0" ) & " days in transit"
+			displayFolder: Delivery & Logistics\Labels
+
+		/// KPI card subtitle.
+		measure 'Freight Label' = "R$ " & FORMAT ( [Avg Freight per Order], "0.00" ) & " per order"
+			displayFolder: Delivery & Logistics\Labels
+
+		/// Sellers with at least one item in a valid order.
+		measure 'Active Sellers' =
+				CALCULATE (
+				    DISTINCTCOUNT ( order_items[seller_id] ),
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: #,0
+			displayFolder: Products & Sellers
+
+		/// Total Revenue / Active Sellers.
+		measure 'Revenue per Seller' = DIVIDE ( [Total Revenue], [Active Sellers] )
+			formatString: \R\$ #,0;-\R\$ #,0;\R\$ #,0
+			displayFolder: Products & Sellers
+
+		/// Revenue of the median seller.
+		measure 'Median Seller Revenue' =
+				MEDIANX (
+				    FILTER (
+				        ADDCOLUMNS ( VALUES ( order_items[seller_id] ), "@Revenue", [Total Revenue] ),
+				        [@Revenue] > 0
+				    ),
+				    [@Revenue]
+				)
+			formatString: \R\$ #,0;-\R\$ #,0;\R\$ #,0
+			displayFolder: Products & Sellers
+
+		/// Share of revenue earned by the top 10% of sellers (sellers at or above the 90th revenue percentile).
+		measure 'Top 10% Seller Revenue Share' =
+				VAR SellerRevenue =
+				    FILTER (
+				        ADDCOLUMNS ( VALUES ( order_items[seller_id] ), "@Revenue", [Total Revenue] ),
+				        [@Revenue] > 0
+				    )
+				VAR Threshold = PERCENTILEX.INC ( SellerRevenue, [@Revenue], 0.9 )
+				VAR TopRevenue = SUMX ( FILTER ( SellerRevenue, [@Revenue] >= Threshold ), [@Revenue] )
+				RETURN
+				    DIVIDE ( TopRevenue, SUMX ( SellerRevenue, [@Revenue] ) )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Products & Sellers
+
+		/// Order items in valid orders.
+		measure 'Items Sold' =
+				CALCULATE (
+				    COUNTROWS ( order_items ),
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: #,0
+			displayFolder: Products & Sellers
+
+		/// Distinct valid orders counted from the items table, so it responds to category and seller filters.
+		measure 'Orders (Item Level)' =
+				CALCULATE (
+				    DISTINCTCOUNT ( order_items[order_id] ),
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: #,0
+			displayFolder: Products & Sellers
+
+		/// Items Sold / Orders (Item Level).
+		measure 'Items per Order' = DIVIDE ( [Items Sold], [Orders (Item Level)] )
+			formatString: 0.00
+			displayFolder: Products & Sellers
+
+		/// Average price of a sold item.
+		measure 'Avg Item Price' =
+				CALCULATE (
+				    AVERAGE ( order_items[price] ),
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: \R\$ #,0.00;-\R\$ #,0.00;\R\$ #,0.00
+			displayFolder: Products & Sellers
+
+		/// Share of total revenue by the seller's state.
+		measure 'Seller State Revenue Share' = DIVIDE ( [Total Revenue], CALCULATE ( [Total Revenue], REMOVEFILTERS ( sellers ) ) )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Products & Sellers
+
+		/// KPI card subtitle.
+		measure 'Active Sellers Label' = FORMAT ( [Items Sold], "#,0" ) & " items sold"
+			displayFolder: Products & Sellers\Labels
+
+		/// KPI card subtitle.
+		measure 'Revenue per Seller Label' = "median seller: R$ " & FORMAT ( [Median Seller Revenue], "#,0" )
+			displayFolder: Products & Sellers\Labels
+
+		/// KPI card subtitle.
+		measure 'Top Sellers Label' = "earned by the top " & FORMAT ( ROUNDUP ( [Active Sellers] * 0.1, 0 ), "#,0" ) & " sellers"
+			displayFolder: Products & Sellers\Labels
+
+		/// KPI card subtitle.
+		measure 'Item Price Label' = FORMAT ( [Items per Order], "0.00" ) & " items per order"
+			displayFolder: Products & Sellers\Labels
+
+		/// Average review score (1–5). Responds to product and seller filters.
+		measure 'Avg Review Score' =
+				CALCULATE (
+				    AVERAGE ( order_reviews[review_score] ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH )
+				)
+			formatString: 0.00
+			displayFolder: Reviews & Payments
+
+		/// Number of reviews.
+		measure 'Total Reviews' =
+				CALCULATE (
+				    COUNTROWS ( order_reviews ),
+				    CROSSFILTER ( order_items[order_id], orders[order_id], BOTH )
+				)
+			formatString: #,0
+			displayFolder: Reviews & Payments
+
+		/// Share of reviews with 5 stars.
+		measure '5-Star Share' = DIVIDE ( CALCULATE ( [Total Reviews], order_reviews[review_score] = 5 ), [Total Reviews] )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Reviews & Payments
+
+		/// Share of reviews with 1 or 2 stars.
+		measure 'Low Score Share' = DIVIDE ( CALCULATE ( [Total Reviews], order_reviews[review_score] <= 2 ), [Total Reviews] )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Reviews & Payments
+
+		/// Share of reviews for each score (use with review_score on the axis).
+		measure 'Review Share' = DIVIDE ( [Total Reviews], CALCULATE ( [Total Reviews], REMOVEFILTERS ( order_reviews[review_score] ) ) )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Reviews & Payments
+
+		/// Average review score of orders delivered on or before the promised date.
+		measure 'Review Score - On Time' =
+				CALCULATE (
+				    [Avg Review Score],
+				    orders[order_status] = "delivered",
+				    NOT ISBLANK ( orders[order_delivered_customer_date] ),
+				    orders[order_delivered_customer_date] <= orders[order_estimated_delivery_date]
+				)
+			formatString: 0.00
+			displayFolder: Reviews & Payments
+
+		/// Average review score of orders 1–3 days late.
+		measure 'Review Score - 1-3 Days Late' =
+				CALCULATE (
+				    [Avg Review Score],
+				    KEEPFILTERS (
+				        FILTER (
+				            ALL (
+				                orders[order_status],
+				                orders[order_delivered_customer_date],
+				                orders[order_estimated_delivery_date]
+				            ),
+				            orders[order_status] = "delivered"
+				                && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+				                && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 0
+				                && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) <= 3
+				        )
+				    )
+				)
+			formatString: 0.00
+			displayFolder: Reviews & Payments
+
+		/// Average review score of orders 4–7 days late.
+		measure 'Review Score - 4-7 Days Late' =
+				CALCULATE (
+				    [Avg Review Score],
+				    KEEPFILTERS (
+				        FILTER (
+				            ALL (
+				                orders[order_status],
+				                orders[order_delivered_customer_date],
+				                orders[order_estimated_delivery_date]
+				            ),
+				            orders[order_status] = "delivered"
+				                && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+				                && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 3
+				                && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) <= 7
+				        )
+				    )
+				)
+			formatString: 0.00
+			displayFolder: Reviews & Payments
+
+		/// Average review score of orders 8–14 days late.
+		measure 'Review Score - 8-14 Days Late' =
+				CALCULATE (
+				    [Avg Review Score],
+				    KEEPFILTERS (
+				        FILTER (
+				            ALL (
+				                orders[order_status],
+				                orders[order_delivered_customer_date],
+				                orders[order_estimated_delivery_date]
+				            ),
+				            orders[order_status] = "delivered"
+				                && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+				                && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 7
+				                && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) <= 14
+				        )
+				    )
+				)
+			formatString: 0.00
+			displayFolder: Reviews & Payments
+
+		/// Average review score of orders 15+ days late.
+		measure 'Review Score - 15+ Days Late' =
+				CALCULATE (
+				    [Avg Review Score],
+				    KEEPFILTERS (
+				        FILTER (
+				            ALL (
+				                orders[order_status],
+				                orders[order_delivered_customer_date],
+				                orders[order_estimated_delivery_date]
+				            ),
+				            orders[order_status] = "delivered"
+				                && ( NOT ISBLANK ( orders[order_delivered_customer_date] ) )
+				                && ( CONVERT ( orders[order_delivered_customer_date], DOUBLE ) - CONVERT ( orders[order_estimated_delivery_date], DOUBLE ) ) > 14
+				        )
+				    )
+				)
+			formatString: 0.00
+			displayFolder: Reviews & Payments
+
+		/// Payments received for valid orders.
+		measure 'Payment Value' =
+				CALCULATE (
+				    SUM ( order_payments[payment_value] ),
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: \R\$ #,0;-\R\$ #,0;\R\$ #,0
+			displayFolder: Reviews & Payments
+
+		/// Share of payment value paid by credit card.
+		measure 'Credit Card Share' =
+				DIVIDE (
+				    CALCULATE ( [Payment Value], order_payments[payment_type] = "credit_card" ),
+				    [Payment Value]
+				)
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Reviews & Payments
+
+		/// Average number of installments on credit-card payments.
+		measure 'Avg Card Installments' =
+				CALCULATE (
+				    AVERAGE ( order_payments[payment_installments] ),
+				    order_payments[payment_type] = "credit_card",
+				    orders[order_status] <> "unavailable",
+				    orders[order_status] <> "canceled"
+				)
+			formatString: 0.0
+			displayFolder: Reviews & Payments
+
+		/// Share of credit-card payments split into more than one installment.
+		measure 'Card Installment Share' =
+				DIVIDE (
+				    CALCULATE (
+				        COUNTROWS ( order_payments ),
+				        order_payments[payment_type] = "credit_card",
+				        order_payments[payment_installments] > 1,
+				        orders[order_status] <> "unavailable",
+				        orders[order_status] <> "canceled"
+				    ),
+				    CALCULATE (
+				        COUNTROWS ( order_payments ),
+				        order_payments[payment_type] = "credit_card",
+				        orders[order_status] <> "unavailable",
+				        orders[order_status] <> "canceled"
+				    )
+				)
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Reviews & Payments
+
+		/// Payment value per paying order.
+		measure 'Avg Payment per Order' =
+				DIVIDE (
+				    [Payment Value],
+				    CALCULATE (
+				        DISTINCTCOUNT ( order_payments[order_id] ),
+				        orders[order_status] <> "unavailable",
+				        orders[order_status] <> "canceled"
+				    )
+				)
+			formatString: \R\$ #,0.00;-\R\$ #,0.00;\R\$ #,0.00
+			displayFolder: Reviews & Payments
+
+		/// Share of payment value (use with payment_type on the axis).
+		measure 'Payment Share' = DIVIDE ( [Payment Value], CALCULATE ( [Payment Value], REMOVEFILTERS ( order_payments[payment_type] ) ) )
+			formatString: 0.0%;-0.0%;0.0%
+			displayFolder: Reviews & Payments
+
+		/// KPI card subtitle.
+		measure 'Review Score Label' = FORMAT ( [Total Reviews], "#,0" ) & " reviews"
+			displayFolder: Reviews & Payments\Labels
+
+		/// KPI card subtitle.
+		measure '5-Star Label' = FORMAT ( CALCULATE ( [Total Reviews], order_reviews[review_score] = 5 ), "#,0" ) & " five-star reviews"
+			displayFolder: Reviews & Payments\Labels
+
+		/// KPI card subtitle.
+		measure 'Low Score Label' = FORMAT ( CALCULATE ( [Late Delivery %], order_reviews[review_score] = 1 ), "0%" ) & " of 1-star orders were late"
+			displayFolder: Reviews & Payments\Labels
+
+		/// KPI card subtitle.
+		measure 'Card Share Label' = FORMAT ( [Card Installment Share], "0%" ) & " paid in installments"
+			displayFolder: Reviews & Payments\Labels
+
+		/// KPI card subtitle.
+		measure 'Installments Label' =
+				"R$ " & FORMAT ( CALCULATE ( [Avg Payment per Order], order_payments[payment_installments] = 1 ), "#,0" )
+				    & " at 1x vs R$ "
+				    & FORMAT ( CALCULATE ( [Avg Payment per Order], order_payments[payment_installments] = 10 ), "#,0" ) & " at 10x"
+			displayFolder: Reviews & Payments\Labels
+
+		/// Red when the late rate is above 8%, otherwise teal.
+		measure 'Late Label Color' = IF ( [Late Delivery %] > 0.08, "#E53935", "#009688" )
+			displayFolder: Delivery & Logistics\Labels
