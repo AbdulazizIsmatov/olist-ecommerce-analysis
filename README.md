@@ -164,6 +164,8 @@ You do not need to do this to see the results: the screenshots above and the [PD
 
 The Power BI file (`.pbix`, ~54 MB) is attached under **Releases** because of its size.
 
+AI assistants (Claude, Gemini) were used for guidance, debugging and drafting. I reviewed, ran and verified all queries, measures and findings myself.
+
 ## Tools
 
 PostgreSQL 16 · SQL · Power BI Desktop · Power Query · DAX · TMDL
